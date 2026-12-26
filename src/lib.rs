@@ -53,37 +53,54 @@ fn jaccard_similarity(a: &[String], b: &[String]) -> f64 {
     let set_b: std::collections::HashSet<_> = b.iter().collect();
     let intersection = set_a.intersection(&set_b).count();
     let union = set_a.union(&set_b).count();
-    if union == 0 { return 0.0; }
+    if union == 0 {
+        return 0.0;
+    }
     intersection as f64 / union as f64
 }
 
 /// Word-level Jaccard between two strings.
 fn word_jaccard(a: &str, b: &str) -> f64 {
-    let words_a: std::collections::HashSet<_> = a.split_whitespace().map(|w| w.to_lowercase()).collect();
-    let words_b: std::collections::HashSet<_> = b.split_whitespace().map(|w| w.to_lowercase()).collect();
+    let words_a: std::collections::HashSet<_> =
+        a.split_whitespace().map(|w| w.to_lowercase()).collect();
+    let words_b: std::collections::HashSet<_> =
+        b.split_whitespace().map(|w| w.to_lowercase()).collect();
     let intersection = words_a.intersection(&words_b).count();
     let union = words_a.union(&words_b).count();
-    if union == 0 { return 0.0; }
+    if union == 0 {
+        return 0.0;
+    }
     intersection as f64 / union as f64
 }
 
 /// Keyword match: count of query words found in text.
 fn keyword_match_score(query: &str, text: &str) -> f64 {
     let query_words: Vec<&str> = query.split_whitespace().collect();
-    if query_words.is_empty() { return 0.0; }
+    if query_words.is_empty() {
+        return 0.0;
+    }
     let text_lower = text.to_lowercase();
-    let matches = query_words.iter().filter(|w| text_lower.contains(&w.to_lowercase())).count();
+    let matches = query_words
+        .iter()
+        .filter(|w| text_lower.contains(&w.to_lowercase()))
+        .count();
     matches as f64 / query_words.len() as f64
 }
 
 /// Domain match bonus.
 fn domain_match(tile_domain: &str, query: &str) -> f64 {
-    if tile_domain.is_empty() { return 0.0; }
-    if tile_domain.to_lowercase().contains(&query.to_lowercase()) { return 1.0; }
+    if tile_domain.is_empty() {
+        return 0.0;
+    }
+    if tile_domain.to_lowercase().contains(&query.to_lowercase()) {
+        return 1.0;
+    }
     // Check if any query word matches domain
-    query.split_whitespace()
+    query
+        .split_whitespace()
         .filter(|w| tile_domain.to_lowercase().contains(&w.to_lowercase()))
-        .count() as f64 / query.split_whitespace().count().max(1) as f64
+        .count() as f64
+        / query.split_whitespace().count().max(1) as f64
 }
 
 /// Search result with score.
@@ -110,7 +127,14 @@ pub struct SearchConfig {
 
 impl Default for SearchConfig {
     fn default() -> Self {
-        Self { keyword_weight: 0.35, trigram_weight: 0.25, jaccard_weight: 0.25, domain_weight: 0.15, min_score: 0.05, max_results: 20 }
+        Self {
+            keyword_weight: 0.35,
+            trigram_weight: 0.25,
+            jaccard_weight: 0.25,
+            domain_weight: 0.15,
+            min_score: 0.05,
+            max_results: 20,
+        }
     }
 }
 
@@ -121,12 +145,24 @@ pub struct TileSearch {
 }
 
 impl Default for TileSearch {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl TileSearch {
-    pub fn new() -> Self { Self { tiles: HashMap::new(), config: SearchConfig::default() } }
-    pub fn with_config(config: SearchConfig) -> Self { Self { tiles: HashMap::new(), config } }
+    pub fn new() -> Self {
+        Self {
+            tiles: HashMap::new(),
+            config: SearchConfig::default(),
+        }
+    }
+    pub fn with_config(config: SearchConfig) -> Self {
+        Self {
+            tiles: HashMap::new(),
+            config,
+        }
+    }
 
     /// Add a tile to the index.
     pub fn index(&mut self, tile: SearchableTile) {
@@ -134,7 +170,9 @@ impl TileSearch {
     }
 
     /// Remove a tile from the index.
-    pub fn remove(&mut self, id: &str) -> bool { self.tiles.remove(id).is_some() }
+    pub fn remove(&mut self, id: &str) -> bool {
+        self.tiles.remove(id).is_some()
+    }
 
     /// Search for tiles matching query.
     pub fn search(&self, query: &str) -> Vec<SearchResult> {
@@ -142,7 +180,10 @@ impl TileSearch {
         for tile in self.tiles.values() {
             let all_text = tile.all_text();
             let kw = keyword_match_score(query, &all_text);
-            let tg = jaccard_similarity(&trigrams(&query.to_lowercase()), &trigrams(&all_text.to_lowercase()));
+            let tg = jaccard_similarity(
+                &trigrams(&query.to_lowercase()),
+                &trigrams(&all_text.to_lowercase()),
+            );
             let wj = word_jaccard(query, &all_text);
             let dm = domain_match(&tile.domain, query);
             let score = self.config.keyword_weight * kw
@@ -150,7 +191,14 @@ impl TileSearch {
                 + self.config.jaccard_weight * wj
                 + self.config.domain_weight * dm;
             if score >= self.config.min_score {
-                results.push(SearchResult { tile_id: tile.id.clone(), score, keyword_score: kw, trigram_score: tg, word_jaccard: wj, domain_score: dm });
+                results.push(SearchResult {
+                    tile_id: tile.id.clone(),
+                    score,
+                    keyword_score: kw,
+                    trigram_score: tg,
+                    word_jaccard: wj,
+                    domain_score: dm,
+                });
             }
         }
         results.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap());
@@ -161,14 +209,22 @@ impl TileSearch {
     /// Search within a specific domain only.
     pub fn search_domain(&self, query: &str, domain: &str) -> Vec<SearchResult> {
         let all = self.search(query);
-        all.into_iter().filter(|r| {
-            self.tiles.get(&r.tile_id).map_or(false, |t| t.domain == domain)
-        }).collect()
+        all.into_iter()
+            .filter(|r| {
+                self.tiles
+                    .get(&r.tile_id)
+                    .is_some_and(|t| t.domain == domain)
+            })
+            .collect()
     }
 
     /// Get indexed tile count.
-    pub fn len(&self) -> usize { self.tiles.len() }
-    pub fn is_empty(&self) -> bool { self.tiles.is_empty() }
+    pub fn len(&self) -> usize {
+        self.tiles.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.tiles.is_empty()
+    }
 }
 
 #[cfg(test)]
@@ -176,13 +232,25 @@ mod tests {
     use super::*;
 
     fn tile(id: &str, q: &str, a: &str, tags: &[&str], domain: &str) -> SearchableTile {
-        SearchableTile { id: id.to_string(), question: q.to_string(), answer: a.to_string(), tags: tags.iter().map(|s| s.to_string()).collect(), domain: domain.to_string() }
+        SearchableTile {
+            id: id.to_string(),
+            question: q.to_string(),
+            answer: a.to_string(),
+            tags: tags.iter().map(|s| s.to_string()).collect(),
+            domain: domain.to_string(),
+        }
     }
 
     #[test]
     fn test_exact_keyword_match() {
         let mut idx = TileSearch::new();
-        idx.index(tile("1", "pythagorean theorem formula", "a² + b² = c²", &["math"], "math"));
+        idx.index(tile(
+            "1",
+            "pythagorean theorem formula",
+            "a² + b² = c²",
+            &["math"],
+            "math",
+        ));
         let results = idx.search("pythagorean theorem");
         assert_eq!(results.len(), 1);
         assert!(results[0].score > 0.5);
@@ -191,14 +259,29 @@ mod tests {
     #[test]
     fn test_no_match() {
         let mut idx = TileSearch::new();
-        idx.index(tile("1", "pythagorean theorem", "a² + b² = c²", &[], "math"));
-        assert!(idx.search("quantum physics").is_empty() || idx.search("quantum physics")[0].score < 0.1);
+        idx.index(tile(
+            "1",
+            "pythagorean theorem",
+            "a² + b² = c²",
+            &[],
+            "math",
+        ));
+        assert!(
+            idx.search("quantum physics").is_empty()
+                || idx.search("quantum physics")[0].score < 0.1
+        );
     }
 
     #[test]
     fn test_trigram_fuzzy() {
         let mut idx = TileSearch::new();
-        idx.index(tile("1", "pythagorean theorem", "formula for right triangles", &[], "math"));
+        idx.index(tile(
+            "1",
+            "pythagorean theorem",
+            "formula for right triangles",
+            &[],
+            "math",
+        ));
         let results = idx.search("pythagoras theorom"); // misspellings
         assert_eq!(results.len(), 1);
     }
@@ -206,8 +289,20 @@ mod tests {
     #[test]
     fn test_domain_boost() {
         let mut idx = TileSearch::new();
-        idx.index(tile("1", "constraint theory", "snap vectors to manifold", &["math"], "math"));
-        idx.index(tile("2", "constraint theory", "snap vectors to manifold", &["math"], "geometry"));
+        idx.index(tile(
+            "1",
+            "constraint theory",
+            "snap vectors to manifold",
+            &["math"],
+            "math",
+        ));
+        idx.index(tile(
+            "2",
+            "constraint theory",
+            "snap vectors to manifold",
+            &["math"],
+            "geometry",
+        ));
         let results = idx.search_domain("constraint theory", "math");
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].tile_id, "1");
@@ -216,7 +311,15 @@ mod tests {
     #[test]
     fn test_max_results() {
         let mut idx = TileSearch::new();
-        for i in 0..30 { idx.index(tile(&i.to_string(), "math problem", "solution", &[], "math")); }
+        for i in 0..30 {
+            idx.index(tile(
+                &i.to_string(),
+                "math problem",
+                "solution",
+                &[],
+                "math",
+            ));
+        }
         let results = idx.search("math");
         assert!(results.len() <= 20);
     }
@@ -225,7 +328,10 @@ mod tests {
     fn test_min_score_filter() {
         let mut idx = TileSearch::new();
         idx.index(tile("1", "math algebra", "equation solving", &[], "math"));
-        let config = SearchConfig { min_score: 0.9, ..Default::default() };
+        let config = SearchConfig {
+            min_score: 0.9,
+            ..Default::default()
+        };
         let idx2 = TileSearch::with_config(config);
         // Empty index — no matches above threshold
         assert!(idx2.search("math algebra").is_empty());
@@ -234,7 +340,13 @@ mod tests {
     #[test]
     fn test_tag_search() {
         let mut idx = TileSearch::new();
-        idx.index(tile("1", "concept", "details", &["pythagorean", "geometry"], "math"));
+        idx.index(tile(
+            "1",
+            "concept",
+            "details",
+            &["pythagorean", "geometry"],
+            "math",
+        ));
         let results = idx.search("pythagorean geometry");
         assert_eq!(results.len(), 1);
     }
@@ -302,7 +414,13 @@ mod tests {
     #[test]
     fn test_search_result_fields() {
         let mut idx = TileSearch::new();
-        idx.index(tile("1", "pythagorean theorem", "a² + b² = c²", &["math"], "math"));
+        idx.index(tile(
+            "1",
+            "pythagorean theorem",
+            "a² + b² = c²",
+            &["math"],
+            "math",
+        ));
         let results = idx.search("pythagorean theorem");
         let r = &results[0];
         assert!(r.keyword_score > 0.0);
