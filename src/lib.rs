@@ -1,17 +1,5 @@
-//! plato-tile-search — Nearest-Neighbor Tile Search
-//!
-//! Text-based tile search without a vector DB. Uses:
-//! 1. Keyword matching (exact + stemmed)
-//! 2. Trigram similarity (character-level fuzzy matching)
-//! 3. Jaccard word overlap
-//! 4. Combined with plato-tile-scorer signals
-//!
-//! ## Why No Vector DB?
-//! - Zero external deps (no Qdrant, no embeddings API)
-//! - Works offline, works on edge (JC1's Jetson)
-//! - Good enough for <10K tiles (fleet is at 2,501)
-//! - Scores combined with temporal/ghost/belief via plato-tile-scorer
-
+#![doc = include_str!("../README.md")]
+#![forbid(unsafe_code)]
 use std::collections::HashMap;
 
 /// A searchable tile.
@@ -201,7 +189,7 @@ impl TileSearch {
                 });
             }
         }
-        results.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap());
+        results.sort_by(|a, b| b.score.total_cmp(&a.score));
         results.truncate(self.config.max_results);
         results
     }
